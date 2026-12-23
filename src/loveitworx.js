@@ -423,31 +423,75 @@
     const add = (o, a, l) => { const d = dir(a + r); return [o[0] + d[0] * l, o[1] + d[1] * l]; };
     const hip = [0, 0];
     const neck = add(hip, p.t, LEN.t);
-    const head = add(neck, p.t + (p.h || 0), 0.3);
-    const le = add(neck, p.lu, LEN.ua), lh = add(le, p.ll, LEN.la);
-    const re = add(neck, p.ru, LEN.ua), rh = add(re, p.rl, LEN.la);
-    const lk = add(hip, p.lt, LEN.th), lf = add(lk, p.ls, LEN.sh);
-    const rk = add(hip, p.rt, LEN.th), rf = add(rk, p.rs, LEN.sh);
-    return { hip, neck, head, le, lh, re, rh, lk, lf, rk, rf };
+    const td = dir(p.t + r), pl = [td[1], -td[0]]; // perpendicular toward dancer's left
+    const off = (o, k) => [o[0] + pl[0] * k, o[1] + pl[1] * k];
+    const lsh = off(neck, 0.2), rsh = off(neck, -0.2), lhp = off(hip, 0.11), rhp = off(hip, -0.11);
+    const head = add(neck, p.t + (p.h || 0), 0.34);
+    const le = add(lsh, p.lu, LEN.ua), lh = add(le, p.ll, LEN.la);
+    const re = add(rsh, p.ru, LEN.ua), rh = add(re, p.rl, LEN.la);
+    const lk = add(lhp, p.lt, LEN.th), lf = add(lk, p.ls, LEN.sh);
+    const rk = add(rhp, p.rt, LEN.th), rf = add(rk, p.rs, LEN.sh);
+    return { hip, neck, head, lsh, rsh, lhp, rhp, le, lh, re, rh, lk, lf, rk, rf, td, pl };
   }
+  // street outfit: flat-brim cap, white tee, quilted down vest, baggy cargos, sneakers
+  const FIT = { skin: '#C68B63', tee: '#F2EEE6', teeS: '#CFC9BD', vest: '#C8FF2E', vestS: '#86AD12', pants: '#3E4256', pantsS: '#2A2D3B', shoe: '#F7F5F0', sole: '#FF2E88', cap: '#FF2E88' };
   function drawDancer(ctx, j, ox, oy, s, col, o = {}) {
     const P = (q) => [ox + q[0] * s, oy + q[1] * s];
+    const F = (k) => (o.flat ? col : k === 'cap' && o.cap ? o.cap : FIT[k]);
     ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 30; }
-    const limb = (pts, w) => { ctx.lineWidth = w * s; ctx.beginPath(); pts.map(P).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); };
-    const k = o.thin ? 0.4 : 1;
-    limb([j.lh, j.le, j.neck], 0.13 * k); limb([j.lf, j.lk, j.hip], 0.16 * k);
-    limb([j.hip, j.neck], 0.26 * k);
-    limb([j.rf, j.rk, j.hip], 0.16 * k); limb([j.rh, j.re, j.neck], 0.13 * k);
-    const h = P(j.head); disc(ctx, h[0], h[1], 0.2 * s * (o.thin ? 0.7 : 1), col);
-    if (!o.thin && o.cap) { ctx.fillStyle = o.cap; ctx.beginPath(); ctx.arc(h[0], h[1], 0.2 * s, Math.PI, TAU); ctx.fill(); }
+    const seg = (a, b, w, c) => { const A = P(a), Bq = P(b); ctx.strokeStyle = c; ctx.lineWidth = w * s; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(Bq[0], Bq[1]); ctx.stroke(); };
+    const mid = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+    const poly = (pts, c) => { ctx.fillStyle = c; ctx.beginPath(); pts.map(P).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); };
+    const leg = (hp, k, f, side) => {
+      seg(hp, k, 0.34, F('pants')); seg(k, f, 0.3, F('pants'));
+      if (!o.flat) { ctx.globalAlpha *= 0.9; seg(mid(hp, k, 0.55), mid(hp, k, 0.8), 0.12, F('pantsS')); ctx.globalAlpha /= 0.9; }
+      // sneaker: perpendicular to shin, toes pointing outward
+      const d = [f[0] - k[0], f[1] - k[1]], L = Math.hypot(d[0], d[1]) || 1, n = [d[0] / L, d[1] / L];
+      const toe = side < 0 ? [-n[1], n[0]] : [n[1], -n[0]];
+      const heel = [f[0] - toe[0] * 0.06 + n[0] * 0.04, f[1] - toe[1] * 0.06 + n[1] * 0.04];
+      const tip = [heel[0] + toe[0] * 0.3, heel[1] + toe[1] * 0.3];
+      seg(heel, tip, 0.2, F('shoe'));
+      seg([heel[0] + n[0] * 0.07, heel[1] + n[1] * 0.07], [tip[0] + n[0] * 0.07, tip[1] + n[1] * 0.07], 0.06, F('sole'));
+    };
+    const arm = (sh, e, h) => {
+      seg(e, h, 0.13, F('skin'));
+      seg(sh, mid(sh, e, 0.5), 0.23, F('tee'));
+      seg(sh, mid(sh, e, 0.2), 0.27, F('vest'));
+      const H = P(h); disc(ctx, H[0], H[1], 0.09 * s, F('skin'));
+    };
+    // legs
+    leg(j.lhp, j.lk, j.lf, -1); leg(j.rhp, j.rk, j.rf, 1);
+    // torso: tee hem + puffy vest
+    const { pl, td } = j;
+    const at = (k, w) => [j.hip[0] + td[0] * k + pl[0] * w, j.hip[1] + td[1] * k + pl[1] * w];
+    poly([at(-0.1, 0.25), at(-0.1, -0.25), at(0.3, -0.27), at(0.3, 0.27)], F('tee'));
+    seg(j.neck, at(1.12, 0), 0.13, F('skin'));
+    poly([at(0.1, 0.3), at(0.1, -0.3), at(0.55, -0.33), at(0.98, -0.3), at(1.04, -0.12), at(0.86, 0), at(1.04, 0.12), at(0.98, 0.3), at(0.55, 0.33)], F('vest'));
+    if (!o.flat) {
+      poly([at(1.04, -0.12), at(0.86, 0), at(1.04, 0.12)], F('tee'));
+      ctx.lineWidth = 0.035 * s; ctx.strokeStyle = F('vestS');
+      for (const k of [0.3, 0.5, 0.7]) { const A = P(at(k, 0.3)), Bq = P(at(k, -0.3)); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(Bq[0], Bq[1]); ctx.stroke(); }
+      seg(at(0.12, 0), at(0.86, 0), 0.03, '#1A1B20');
+    }
+    // arms
+    arm(j.lsh, j.le, j.lh); arm(j.rsh, j.re, j.rh);
+    // head + flat-brim cap (brim toward facing side)
+    const hd = P(j.head), ha = Math.atan2(j.head[1] - j.neck[1], j.head[0] - j.neck[0]), R = 0.2 * s;
+    disc(ctx, hd[0], hd[1], R, F('skin'));
+    ctx.fillStyle = F('cap'); ctx.beginPath(); ctx.arc(hd[0], hd[1], R * 1.04, ha - Math.PI / 2 - 0.25, ha + Math.PI / 2 + 0.25, false); ctx.closePath(); ctx.fill();
+    const face = o.face || 1, bx = Math.cos(ha + Math.PI / 2 * face), by = Math.sin(ha + Math.PI / 2 * face);
+    const b0 = [hd[0] + Math.cos(ha) * R * 0.15, hd[1] + Math.sin(ha) * R * 0.15];
+    ctx.strokeStyle = F('cap'); ctx.lineWidth = 0.07 * s; ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(b0[0] + bx * R * 1.75, b0[1] + by * R * 1.75); ctx.stroke();
     ctx.restore();
   }
   const STAND = { x: 0, y: 0, rot: 0, t: Math.PI, h: 0, lu: -0.25, ll: -0.1, ru: 0.25, rl: 0.1, lt: -0.08, ls: -0.04, rt: 0.08, rs: 0.04 };
-  const TA = { x: -0.12, y: 0.04, rot: 0, t: Math.PI - 0.16, h: 0.1, lu: -2.3, ll: -2.9, ru: 0.7, rl: 1.9, lt: 0.42, ls: 0.12, rt: -0.2, rs: -0.06 };
-  const TB = mirror(TA);
-  const TC = { x: 0, y: 0.1, rot: 0, t: Math.PI + 0.05, h: -0.1, lu: -1.1, ll: -2.0, ru: 1.1, rl: 2.0, lt: -0.35, ls: 0.25, rt: 0.35, rs: -0.25 };
+  // toprock two-step: cross-step in front with arms crossed (X) → step back out, arms open
+  const XR = { x: 0.05, y: 0.06, rot: 0, t: Math.PI + 0.12, h: -0.15, lu: -0.55, ll: 2.0, ru: 0.55, rl: -2.0, lt: 0.12, ls: 0.02, rt: -0.42, rs: -0.12 };
+  const XL = mirror(XR);
+  const OPR = { x: -0.05, y: 0, rot: 0, t: Math.PI - 0.06, h: 0.1, lu: -1.6, ll: -2.25, ru: 1.6, rl: 2.25, lt: -0.25, ls: -0.08, rt: 0.42, rs: 0.18 };
+  const OPL = mirror(OPR);
   const FLOOR = 840, SC = 175;
 
   function stage(ctx, u, word, idx, sub) {
@@ -486,14 +530,14 @@
       const tu = u - k * 0.045;
       const p = poseFn(tu), j = fk(p), a = anchorFn(tu, p, j);
       ctx.save(); ctx.globalAlpha = 0.11 * (6 - k) / 5 * 2;
-      drawDancer(ctx, j, a[0], a[1], SC, k % 2 ? C.lime : C.pink, { thin: false });
+      drawDancer(ctx, j, a[0], a[1], SC, k % 2 ? C.lime : C.pink, { flat: true, face: o.face });
       ctx.restore();
     }
     const p = poseFn(u), j = fk(p), a = anchorFn(u, p, j);
     // shadow
     ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#000';
     ctx.beginPath(); ctx.ellipse(a[0], FLOOR + 6, 150, 14, 0, 0, TAU); ctx.fill(); ctx.restore();
-    drawDancer(ctx, j, a[0], a[1], SC, C.paper, { cap: o.cap || C.lime });
+    drawDancer(ctx, j, a[0], a[1], SC, C.paper, { cap: o.cap, face: o.face });
     return { p, j, a };
   }
   const standAnchor = (u, p, j) => {
@@ -505,8 +549,8 @@
   // S5 — TOPROCK
   const TOP_KEYS = (() => {
     const k = [[0, STAND]];
-    const seq = [TA, TC, TB, TC, TA, TB, TA, TC];
-    seq.forEach((p, i) => k.push([0.12 + i * B / 2 + 0.08, p, E.outBack]));
+    const seq = [XR, OPR, XL, OPL, XR, OPR, XL, OPL];
+    seq.forEach((p, i) => k.push([0.1 + i * B / 2, p, E.outCubic]));
     return k;
   })();
   function s5(ctx, u) {
@@ -522,21 +566,23 @@
   }
 
   // S6 — FOOTWORK (procedural 6-step)
+  // 6-step: support hand on floor, legs circle the hand in six positions
+  const SIX = (() => {
+    const base = { x: 0, y: 0, rot: 0, h: 0.35 };
+    const s1 = { ...base, x: 0.15, t: Math.PI - 1.15, ru: 0.15, rl: 0.05, lu: -1.9, ll: -2.4, lt: -0.8, ls: -0.95, rt: 1.3, rs: -0.25 };            // L leg out wide, R tucked
+    const s2 = { ...base, x: 0.05, t: Math.PI - 1.2, ru: 0.1, rl: 0.05, lu: -1.6, ll: -2.2, lt: 1.05, ls: 1.45, rt: 0.6, rs: -1.15 };              // L crosses in front of R
+    const s3 = { ...base, x: -0.05, t: Math.PI - 1.0, ru: 0.1, rl: 0.0, lu: -1.9, ll: -2.4, lt: 1.4, ls: 0.45, rt: -1.5, rs: -0.5 };              // low frog squat on the hand (switch)
+    return [s1, s2, s3, mirror(s1), mirror(s2), mirror(s3)];
+  })();
   function footPose(tu) {
-    const ph = (tu / (1.5 * B)) * TAU; // one 6-step per 1.5 beats
-    return {
-      x: 0.35 * Math.sin(ph), y: 0, rot: 0,
-      t: Math.PI - 1.05 + 0.25 * Math.sin(ph), h: 0.4,
-      lu: -0.15 + 0.1 * Math.sin(ph), ll: 0.05,
-      ru: 1.4 + 0.7 * Math.sin(ph * 2), rl: 2.2 + 0.5 * Math.sin(ph * 2 + 1),
-      lt: 1.1 + 0.75 * Math.sin(ph), ls: 1.55 + 0.6 * Math.cos(ph),
-      rt: 0.25 + 0.9 * Math.sin(ph + Math.PI * 0.66), rs: -0.6 + 1.6 * Math.max(0, Math.sin(ph + 2.4)),
-    };
+    const st = Math.max(0, tu) / (B / 2), i = Math.floor(st), f = st - i;
+    return mixPose(SIX[i % 6], SIX[(i + 1) % 6], E.inOutCubic(clamp((f - 0.15) / 0.7)));
   }
+  const lowest = (j) => Math.max(j.lf[1], j.rf[1], j.lh[1], j.rh[1]);
   function s6(ctx, u) {
     stage(ctx, u, 'FOOTWORK', '06', 'FOOTWORK');
     bigWord(ctx, u, 'FOOTWORK', 0.05);
-    const anchor = (tu, p, j) => [CX + 140 + (p.x || 0) * SC * 0.6 - j.lh[0] * SC * 0, FLOOR - j.lh[1] * SC];
+    const anchor = (tu, p, j) => [CX + 140 + (p.x || 0) * SC, FLOOR - lowest(j) * SC];
     // foot trails on floor
     ctx.save(); ctx.lineCap = 'round';
     for (const [key, col] of [['lf', C.lime], ['rf', C.pink]]) {
@@ -551,7 +597,7 @@
     ctx.restore();
     dancerWithTrails(ctx, footPose, u, anchor);
     // step counter
-    const step = Math.floor((u / (1.5 * B)) * 6) % 6 + 1;
+    const step = Math.floor(Math.max(0, u) / (B / 2)) % 6 + 1;
     ctx.save(); ctx.font = font(900, 40, FM); ctx.fillStyle = C.lime; ctx.textAlign = 'right';
     ctx.fillText(`STEP ${step}/6`, W - 120, 300); ctx.restore();
   }

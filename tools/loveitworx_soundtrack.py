@@ -132,9 +132,9 @@ for bar, ch in zip(range(4, 7), [EM, CM, DM]):
 place(S.reverse_swell(0.5, 0.4), 8.0 - 0.5)
 K(8.0, 1.1, 0.85); place(S.crash(0.45, 1.2), 8.0)
 for b in range(8):                       # toprock steps
-    place(S.lp(S.kick(0.25, 2.2, 0.08), 1200), 8.0 + 0.2 + b * B / 2, pan=(-1) ** b * 0.2)
-for i in range(16):                      # footwork 6-step scuffs
-    place(S.hp(rng.standard_normal(int(0.05 * SR)), 2500) * np.exp(-tt(0.05) * 50) * 0.18, 10.0 + i * 0.125, pan=np.sin(i) * 0.5)
+    place(S.lp(S.kick(0.25, 2.2, 0.08), 1200), 8.0 + 0.1 + b * B / 2, pan=(-1) ** b * 0.2)
+for i in range(8):                       # footwork 6-step: one scuff per step landing
+    place(S.hp(rng.standard_normal(int(0.07 * SR)), 2200) * np.exp(-tt(0.07) * 40) * 0.24, 10.0 + i * B / 2 + 0.2, pan=np.sin(i) * 0.5)
 for i in range(9):                       # rabbit hops
     place(S.lp(S.kick(0.4, 2.0, 0.1), 900), 12.0 + i * B / 2)
 place(S.whoosh(0.4, 400, 6000, 0.5, q=2, shape='swell'), 13.35)   # flip
